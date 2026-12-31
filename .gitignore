@@ -1,0 +1,26 @@
+# Gradle & Kotlin caches
+.gradle/
+.kotlin/
+build/
+app/build/
+
+# Local SDK path & signing secrets
+local.properties
+*.jks
+*.keystore
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# Generated binaries & local verification artifacts
+output/
+*.apk
+*.aab
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
