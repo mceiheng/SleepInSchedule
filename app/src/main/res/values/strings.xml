@@ -7,4 +7,6 @@
     <string name="widget_week_desc">完整展示本周课表视图与柔和配色</string>
     <string name="widget_mini_label">今日迷你</string>
     <string name="widget_mini_desc">2×2 精简展示接下来要上的课程</string>
+    <string name="reminder_channel_name">课前提醒</string>
+    <string name="reminder_channel_desc">在上课前通过本地闹钟提醒时间、课程名与教室</string>
 </resources>

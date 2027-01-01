@@ -33,15 +33,13 @@ object WidgetDataHelper {
         val storedSlots = db.scheduleDao().getTimeSlots()
         val today = LocalDate.now()
 
-        val weekDiff = ChronoUnit.DAYS.between(settings.semesterStartDate.with(DayOfWeek.MONDAY), today)
-        val rawWeek = if (weekDiff >= 0) (weekDiff / 7L).toInt() + 1 else 1
-        val currentWeek = rawWeek.coerceIn(1, settings.totalWeeks)
-
+        val actualWeek = settings.weekOn(today)
+        val currentWeek = settings.nearestWeek(today)
         val slots = ensureSlots(storedSlots, settings.dailyNodes)
         val todayDow = today.dayOfWeek.value
         val todayCourses = allCourses
-            .filter { it.dayOfWeek == todayDow && it.occursInWeek(currentWeek) }
-            .sortedWith(compareBy({ it.startNode }, { it.endNode }, { it.id }))
+            .filter { actualWeek != null && it.dayOfWeek == todayDow && it.occursInWeek(actualWeek) }
+            .sortedWith(compareBy({ it.customStart ?: slots.getOrNull(it.startNode-1)?.startTime ?: "99:99" }, { it.endNode }, { it.id }))
 
         return WidgetSnapshot(
             courses = allCourses,

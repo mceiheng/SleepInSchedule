@@ -6,6 +6,7 @@ import com.sleepin.schedule.data.local.ScheduleDao
 import com.sleepin.schedule.data.local.ScheduleSettings
 import com.sleepin.schedule.data.local.SettingsStore
 import com.sleepin.schedule.data.local.TimeSlotEntity
+import com.sleepin.schedule.reminder.ReminderScheduler
 import com.sleepin.schedule.widget.WidgetUpdater
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -19,7 +20,10 @@ class ScheduleRepository(
     val timeSlotsFlow: Flow<List<TimeSlotEntity>> = dao.observeTimeSlots()
     val settingsFlow: Flow<ScheduleSettings> = settingsStore.settingsFlow
 
-    private fun notifyWidgets() = WidgetUpdater.refreshAll(context)
+    private fun notifyWidgets() {
+        ReminderScheduler.rescheduleAsync(context)
+        WidgetUpdater.refreshAll(context)
+    }
 
     suspend fun getAllCourses(): List<CourseEntity> = dao.getAllCourses()
     suspend fun getTimeSlots(): List<TimeSlotEntity> = dao.getTimeSlots()
@@ -76,5 +80,14 @@ class ScheduleRepository(
     ) {
         settingsStore.updateDisplayOptions(showSat, showSun, showNonCurrentWeek, showTeacher, showGridLines, itemHeightDp)
         notifyWidgets()
+    }
+
+    suspend fun updateReminderSettings(
+        enabled: Boolean,
+        minutesBefore: Int,
+        autoDnd: Boolean
+    ) {
+        settingsStore.updateReminderSettings(enabled, minutesBefore, autoDnd)
+        ReminderScheduler.rescheduleAsync(context)
     }
 }

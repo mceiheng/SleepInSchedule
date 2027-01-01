@@ -31,7 +31,6 @@ object IcsScheduleCodec {
 
     private const val MAX_OCCURRENCES_PER_EVENT = 200
     private const val MAX_SPAN_WEEKS = 52
-    private const val STRICT_TOLERANCE_MINUTES = 15L
     private const val FALLBACK_TOLERANCE_MINUTES = 45L
 
     private val BASIC_DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd")
@@ -97,7 +96,11 @@ object IcsScheduleCodec {
                 val room: String,
                 val dayOfWeek: Int,
                 val startNode: Int,
-                val endNode: Int
+                val endNode: Int,
+                val start: LocalTime,
+                val end: LocalTime,
+                val instructor: String,
+                val memo: String
             )
 
             class ClusterAcc(
@@ -134,15 +137,17 @@ object IcsScheduleCodec {
                     room = occ.location,
                     dayOfWeek = occ.date.dayOfWeek.value,
                     startNode = sNode,
-                    endNode = eNode
+                    endNode = eNode,
+                    start = occ.startTime, end = occ.endTime,
+                    instructor = occ.teacher, memo = occ.note
                 )
                 val acc = clusters.getOrPut(key) { ClusterAcc() }
                 acc.weeks.add(week)
                 if (acc.teacher.isBlank() && occ.teacher.isNotBlank()) acc.teacher = occ.teacher
                 if (acc.note.isBlank() && occ.note.isNotBlank()) acc.note = occ.note
 
-                // 若起止时间超过 15 分钟误差，保留自定义时间提示方便查看
-                if (sDiff > STRICT_TOLERANCE_MINUTES || eDiff > STRICT_TOLERANCE_MINUTES) {
+                // 对齐节次只影响布局，提醒和详情必须使用日历的实际时间。
+                if (sDiff != 0L || eDiff != 0L || eNode != eNodeRaw) {
                     val fmt = DateTimeFormatter.ofPattern("HH:mm")
                     if (acc.customStart == null) acc.customStart = occ.startTime.format(fmt)
                     if (acc.customEnd == null) acc.customEnd = occ.endTime.format(fmt)
@@ -272,6 +277,7 @@ object IcsScheduleCodec {
         warnings: MutableList<String>,
         out: MutableList<RawOccurrence>
     ) {
+        if (props.any { it.name == "STATUS" && it.value.trim().equals("CANCELLED",true) }) return
         val summaryProp = props.firstOrNull { it.name == "SUMMARY" } ?: return
         val summary = unescapeIcsText(summaryProp.value).trim()
         if (summary.isEmpty()) return
@@ -319,11 +325,10 @@ object IcsScheduleCodec {
         // 收集 EXDATE 排除日期
         val excludedDates = mutableSetOf<LocalDate>()
         props.filter { it.name == "EXDATE" }.forEach { exProp ->
-            val tz = resolveZone(exProp.params["TZID"], calendarZone) ?: calendarZone
             exProp.value.split(",").forEach { part ->
                 val p = part.trim()
                 if (p.isNotEmpty()) {
-                    parseRawDateTimeValue(p, exProp.params, tz)?.dateTime?.toLocalDate()?.let {
+                    parseRawDateTimeValue(p, exProp.params, calendarZone)?.dateTime?.toLocalDate()?.let {
                         excludedDates.add(it)
                     }
                 }
@@ -334,7 +339,7 @@ object IcsScheduleCodec {
         val dates = if (rruleProp == null) {
             listOf(startParsed.dateTime.toLocalDate())
         } else {
-            expandRRule(rruleProp.value, startParsed.dateTime.toLocalDate(), calendarZone, summary, warnings)
+            expandRRule(rruleProp.value, startParsed.dateTime, calendarZone, summary, warnings)
         }
 
         for (d in dates) {
@@ -355,11 +360,12 @@ object IcsScheduleCodec {
 
     private fun expandRRule(
         ruleStr: String,
-        startDate: LocalDate,
+        start: LocalDateTime,
         calendarZone: ZoneId,
         summary: String,
         warnings: MutableList<String>
     ): List<LocalDate> {
+        val startDate = start.toLocalDate()
         val parts = ruleStr.split(";").mapNotNull { kv ->
             val idx = kv.indexOf('=')
             if (idx <= 0) null
@@ -375,7 +381,11 @@ object IcsScheduleCodec {
         val interval = (parts["INTERVAL"]?.toIntOrNull() ?: 1).coerceAtLeast(1)
         val count = parts["COUNT"]?.toIntOrNull()?.coerceIn(1, MAX_OCCURRENCES_PER_EVENT)
         val untilDate = parts["UNTIL"]?.let { untilStr ->
-            parseRawDateTimeValue(untilStr, emptyMap(), calendarZone)?.dateTime?.toLocalDate()
+            parseRawDateTimeValue(untilStr, emptyMap(), calendarZone)?.let { cutoff ->
+                val day = cutoff.dateTime.toLocalDate()
+                if (cutoff.isAllDay || !cutoff.dateTime.toLocalTime().isBefore(start.toLocalTime())) day
+                else day.minusDays(1)
+            }
         }
         val byDays = parts["BYDAY"]?.split(",")?.mapNotNull { parseRRuleDay(it.trim()) }
             ?.distinct()
@@ -400,7 +410,7 @@ object IcsScheduleCodec {
             }
             weekOffset += interval
         }
-        return if (result.isEmpty()) listOf(startDate) else result
+        return result
     }
 
     private fun parseRRuleDay(token: String): DayOfWeek? {

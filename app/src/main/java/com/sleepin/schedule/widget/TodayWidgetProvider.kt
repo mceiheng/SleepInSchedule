@@ -53,7 +53,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
         val views = RemoteViews(context.packageName, R.layout.widget_today)
         val weekdays = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
         val dow = weekdays[snapshot.today.dayOfWeek.value - 1]
-        views.setTextViewText(R.id.tv_widget_title, "第${snapshot.currentWeek}周 · $dow")
+        views.setTextViewText(R.id.tv_widget_title, "${snapshot.settings.termLabel(snapshot.today)} · $dow")
         views.setTextViewText(
             R.id.tv_widget_subtitle,
             "${snapshot.today.monthValue}月${snapshot.today.dayOfMonth}日"

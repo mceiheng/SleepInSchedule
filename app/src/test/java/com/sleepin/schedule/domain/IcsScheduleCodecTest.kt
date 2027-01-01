@@ -165,4 +165,61 @@ class IcsScheduleCodecTest {
         assertEquals(9, courses[0].startNode)
         assertEquals(10, courses[0].endNode)
     }
+
+    @Test fun separateRescheduledTimesAndIgnoreCancelledEvents() {
+        val cal=IcsScheduleCodec.parseText("""
+            BEGIN:VCALENDAR
+            BEGIN:VEVENT
+            SUMMARY:绘画
+            DTSTART:20260907T080000
+            DTEND:20260907T085000
+            END:VEVENT
+            BEGIN:VEVENT
+            SUMMARY:绘画
+            DTSTART:20260914T081000
+            DTEND:20260914T090000
+            END:VEVENT
+            BEGIN:VEVENT
+            SUMMARY:绘画
+            STATUS:CANCELLED
+            DTSTART:20260921T080000
+            DTEND:20260921T085000
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent())
+        val courses=cal.buildCourses(cal.earliestMonday,defaultSlots).first
+        assertEquals(2,cal.occurrences.size)
+        assertEquals(2,courses.size)
+        assertEquals("08:10",courses.single{it.occursInWeek(2)}.customStart)
+        assertEquals("09:00",courses.single{it.occursInWeek(2)}.customEnd)
+    }
+
+    @Test fun untilBeforeClassTimeStopsOnPreviousWeek() {
+        val cal=IcsScheduleCodec.parseText("""
+            BEGIN:VCALENDAR
+            BEGIN:VEVENT
+            SUMMARY:绘画
+            DTSTART:20260907T080000
+            DTEND:20260907T085000
+            RRULE:FREQ=WEEKLY;UNTIL=20260921T075959
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent())
+        assertEquals(2, cal.occurrences.size)
+    }
+
+    @Test fun exceptionDateUsesCalendarZone() {
+        val cal=IcsScheduleCodec.parseText("""
+            BEGIN:VCALENDAR
+            BEGIN:VEVENT
+            SUMMARY:绘画
+            DTSTART:20260907T080000
+            DTEND:20260907T085000
+            RRULE:FREQ=WEEKLY;COUNT=2
+            EXDATE;TZID=America/New_York:20260913T200000
+            END:VEVENT
+            END:VCALENDAR
+        """.trimIndent())
+        assertEquals(listOf(LocalDate.of(2026,9,7)),cal.occurrences.map{it.date})
+    }
 }

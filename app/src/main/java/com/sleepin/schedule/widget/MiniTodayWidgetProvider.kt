@@ -59,7 +59,7 @@ class MiniTodayWidgetProvider : AppWidgetProvider() {
         val dow = weekdays[snapshot.today.dayOfWeek.value - 1]
         views.setTextViewText(R.id.tv_mini_day, dow)
         views.setTextViewText(R.id.tv_mini_date, "${snapshot.today.monthValue}/${snapshot.today.dayOfMonth}")
-        views.setTextViewText(R.id.tv_mini_week, "W${snapshot.currentWeek}")
+        views.setTextViewText(R.id.tv_mini_week, snapshot.settings.weekOn(snapshot.today)?.let { "W$it" } ?: "—")
 
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP

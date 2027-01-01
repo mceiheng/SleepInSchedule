@@ -73,9 +73,7 @@ class ScheduleViewModel(private val repository: ScheduleRepository) : ViewModel(
             }
         }.distinctUntilChanged()
     ) { courses, slots, settings, today ->
-        val weekDiff = ChronoUnit.DAYS.between(settings.semesterStartDate.with(DayOfWeek.MONDAY), today)
-        val rawWeek = if (weekDiff >= 0) (weekDiff / 7L).toInt() + 1 else 1
-        val currentWeek = rawWeek.coerceIn(1, settings.totalWeeks)
+        val currentWeek = settings.nearestWeek(today)
         val effectiveSlots = ensureTimeSlots(slots, settings.dailyNodes)
         ScheduleUiState(
             courses = courses,
@@ -93,7 +91,7 @@ class ScheduleViewModel(private val repository: ScheduleRepository) : ViewModel(
 
     private val _pendingImport = MutableStateFlow<PendingImportPreview?>(null)
     val pendingImport: StateFlow<PendingImportPreview?> = _pendingImport.asStateFlow()
-    private var pendingIcsCalendar: IcsScheduleCodec.ParsedCalendar? = null
+    private var importAlternatives = emptyMap<Boolean,PendingImportPreview>()
 
     private val _toastEvent = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val toastEvent: SharedFlow<String> = _toastEvent.asSharedFlow()
@@ -132,8 +130,10 @@ class ScheduleViewModel(private val repository: ScheduleRepository) : ViewModel(
         }
     }
 
+    private var importJob: kotlinx.coroutines.Job? = null
     fun parseCsvFromUri(contentResolver: ContentResolver, uri: Uri) {
-        viewModelScope.launch {
+        dismissPendingImport()
+        importJob = viewModelScope.launch {
             try {
                 val (displayName, bytes) = withContext(Dispatchers.IO) {
                     val name = contentResolver.query(
@@ -161,29 +161,32 @@ class ScheduleViewModel(private val repository: ScheduleRepository) : ViewModel(
 
                 if (IcsScheduleCodec.isIcsContent(bytes, displayName)) {
                     val cal = withContext(Dispatchers.IO) { IcsScheduleCodec.parseBytes(bytes) }
-                    pendingIcsCalendar = cal
                     val state = uiState.value
                     val currentStart = state.settings.semesterStartDate
                     val shouldSuggest = cal.shouldSuggestAlignStartDate(currentStart)
-                    val effectiveStart = if (shouldSuggest) cal.earliestMonday else currentStart
-                    val (courses, warnings) = cal.buildCourses(effectiveStart, state.timeSlots)
-                    _pendingImport.value = PendingImportPreview(
-                        isIcs = true,
-                        courses = courses,
-                        warnings = warnings,
-                        summaryDetail = "编码：${cal.detectedEncoding}，时区：${cal.timeZoneId.id}",
-                        detectedEncoding = cal.detectedEncoding,
-                        suggestedStartDate = if (shouldSuggest) cal.earliestMonday else null,
-                        currentStartDate = currentStart,
-                        alignStartDate = shouldSuggest
-                    )
+                    // Compute both previews off Main. A toggle is then a constant-time swap,
+                    // never a race between the preview on screen and the selected import.
+                    importAlternatives = withContext(Dispatchers.Default) {
+                        (if(shouldSuggest) listOf(false,true) else listOf(false)).associateWith { align ->
+                            val start = if(align) cal.earliestMonday else currentStart
+                            val (courses,warnings) = cal.buildCourses(start,state.timeSlots)
+                            PendingImportPreview(
+                                isIcs=true, courses=courses, warnings=warnings,
+                                summaryDetail="编码：${cal.detectedEncoding}，时区：${cal.timeZoneId.id}",
+                                detectedEncoding=cal.detectedEncoding,
+                                suggestedStartDate=cal.earliestMonday.takeIf { shouldSuggest },
+                                currentStartDate=currentStart, alignStartDate=align
+                            )
+                        }
+                    }
+                    _pendingImport.value=importAlternatives.getValue(shouldSuggest)
                 } else if (displayName?.endsWith(".csv", ignoreCase = true) == true ||
                     runCatching {
                         val head = String(bytes, 0, minOf(bytes.size, 256), Charsets.UTF_8)
                         head.contains("课程名称") && head.contains("开始节数")
                     }.getOrDefault(false)
                 ) {
-                    pendingIcsCalendar = null
+                    importAlternatives = emptyMap()
                     val result = withContext(Dispatchers.IO) { CsvScheduleCodec.decodeBytes(bytes) }
                     val delimName = when (result.detectedDelimiter) {
                         ';' -> "分号"
@@ -200,36 +203,29 @@ class ScheduleViewModel(private val repository: ScheduleRepository) : ViewModel(
                 } else {
                     throw CsvScheduleCodec.CsvFormatException("请选择 .csv 或 .ics 文件")
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                pendingIcsCalendar = null
+                importAlternatives = emptyMap()
                 _toastEvent.emit("导入失败：${e.message ?: "文件格式错误"}")
             }
         }
     }
 
     fun setImportAlignStartDate(align: Boolean) {
-        val current = _pendingImport.value ?: return
-        val cal = pendingIcsCalendar ?: return
-        val suggested = current.suggestedStartDate ?: return
-        val base = current.currentStartDate ?: uiState.value.settings.semesterStartDate
-        val targetStart = if (align) suggested else base
-        val (courses, warnings) = cal.buildCourses(targetStart, uiState.value.timeSlots)
-        _pendingImport.value = current.copy(
-            alignStartDate = align,
-            courses = courses,
-            warnings = warnings
-        )
+        importAlternatives[align]?.let { _pendingImport.value=it }
     }
 
     fun dismissPendingImport() {
-        pendingIcsCalendar = null
+        importJob?.cancel()
+        importAlternatives = emptyMap()
         _pendingImport.value = null
     }
 
     fun confirmImport(replaceExisting: Boolean) {
         val pending = _pendingImport.value ?: return
         val calToAlign = if (pending.isIcs && pending.alignStartDate) pending.suggestedStartDate else null
-        pendingIcsCalendar = null
+        importAlternatives = emptyMap()
         _pendingImport.value = null
         viewModelScope.launch {
             if (pending.courses.isEmpty()) {
@@ -313,6 +309,16 @@ class ScheduleViewModel(private val repository: ScheduleRepository) : ViewModel(
     ) {
         viewModelScope.launch {
             repository.updateDisplayOptions(showSat, showSun, showNonCurrentWeek, showTeacher, showGridLines, itemHeightDp)
+        }
+    }
+
+    fun updateReminderSettings(
+        enabled: Boolean,
+        minutesBefore: Int,
+        autoDnd: Boolean
+    ) {
+        viewModelScope.launch {
+            repository.updateReminderSettings(enabled, minutesBefore, autoDnd)
         }
     }
 

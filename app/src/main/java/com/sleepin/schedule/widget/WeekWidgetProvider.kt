@@ -197,7 +197,7 @@ class WeekWidgetProvider : AppWidgetProvider() {
         }
         val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
         val dowLabel = weekdays[snapshot.today.dayOfWeek.value - 1]
-        canvas.drawText("第${snapshot.currentWeek}周  $dowLabel", padH, 19.5f * pxPerDp, titlePaint)
+        canvas.drawText("${snapshot.settings.termLabel(snapshot.today)}  周$dowLabel", padH, 19.5f * pxPerDp, titlePaint)
         canvas.drawText(
             "${snapshot.today.monthValue}月${snapshot.today.dayOfMonth}日",
             w - padH,
@@ -211,13 +211,12 @@ class WeekWidgetProvider : AppWidgetProvider() {
             if (snapshot.settings.showSat) add(6)
             if (snapshot.settings.showSun) add(7)
         }
-        val weekStart = snapshot.settings.semesterStartDate
-            .with(DayOfWeek.MONDAY)
-            .plusWeeks((snapshot.currentWeek - 1).toLong())
-        val maxCourseNode = snapshot.courses
+        val weekStart = snapshot.today.with(DayOfWeek.MONDAY)
+        val courses = if (snapshot.settings.weekOn(snapshot.today) == null) emptyList() else snapshot.courses
+        val maxCourseNode = courses
             .filter { it.occursInWeek(snapshot.currentWeek) }
             .maxOfOrNull { it.endNode } ?: 8
-        val displayNodes = max(8, minOf(snapshot.settings.dailyNodes, max(maxCourseNode, 10)))
+        val displayNodes = minOf(snapshot.settings.dailyNodes, max(maxCourseNode, 10))
 
         val axisW = 24f * pxPerDp
         val gridLeft = padH * 0.5f + axisW
@@ -307,7 +306,7 @@ class WeekWidgetProvider : AppWidgetProvider() {
         }
 
         val dayIndexMap = visibleDays.withIndex().associate { (idx, d) -> d to idx }
-        val sortedCourses = snapshot.courses
+        val sortedCourses = courses
             .filter { it.dayOfWeek in dayIndexMap && it.startNode <= displayNodes }
             .map { it to it.occursInWeek(snapshot.currentWeek) }
             .filter { (_, inWeek) -> inWeek || snapshot.settings.showNonCurrentWeek }

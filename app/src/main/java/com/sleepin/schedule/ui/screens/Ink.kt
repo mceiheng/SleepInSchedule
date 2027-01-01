@@ -38,8 +38,9 @@ import kotlinx.coroutines.launch
 import android.widget.Toast
 
 private val paths=mapOf(
+ "展开" to "M6 9L12 15L18 9",
  "添加课程" to "M12 3V21 M3 12H21",
- "导入 CSV" to "M9.5 3.7H6Q4 3.7 4 5.7V18.8Q4 20.8 6 20.8H18.3Q20.3 20.8 20.3 18.8V9.7 M19 4.2C13.6 5.4 12 8 12 12.5V16 M8.7 12.6L12 16L15.3 12.6",
+ "导入 CSV" to "M12 2.5V15 M7.4 10.5L12 15L16.6 10.5 M3 14V18Q3 21 6 21H18Q21 21 21 18V14",
  "基础设置" to "M4.3 11.7h.1M12 11.7h.1M19.7 11.7h.1",
  "返回" to "M16 3L7 12L16 21",
  "下级" to "M9 5L16 12L9 19",
@@ -62,27 +63,27 @@ private val glyphs=paths.mapValues{(name,d)->
     ImageVector.Builder(name,24.dp,24.dp,24f,24f).apply {
         addPath(PathParser().parsePathString(d).toNodes(),
             stroke=SolidColor(Color.Black),strokeLineWidth=when(name){
-                "基础设置"->3.7f;"添加课程"->2.15f;"导入 CSV"->2f;else->1.9f
+                "基础设置"->3.7f;"添加课程"->2.15f;"导入 CSV"->2f;else->1.72f
             },strokeLineCap=StrokeCap.Round,
             strokeLineJoin=StrokeJoin.Round)
     }.build()
 }
 @Composable fun Mark(id:String,size:Int=18,color:Color=Color(0xff141414)) {
-    Icon(glyphs.getValue(id),id,Modifier.size(size.dp),color)
+    Icon(glyphs.getValue(id),if(id=="导入 CSV") "导入 CSV 或 ICS" else id,Modifier.size(size.dp),color)
 }
-@Composable fun Modifier.hit(block:()->Unit)=clickable(remember{MutableInteractionSource()},null,onClick=block)
+@Composable fun Modifier.hit(block:()->Unit)=bounceHit(.97f,block)
 @Composable fun Modifier.bounceHit(scaleDown:Float=.95f,block:()->Unit):Modifier {
     val src=remember{MutableInteractionSource()}
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue=if(pressed)scaleDown else 1f,
-        animationSpec=spring(dampingRatio=0.65f,stiffness=650f),
+        animationSpec=if (pressed) spring(dampingRatio=.96f,stiffness=1450f) else spring(dampingRatio=.72f,stiffness=600f),
         label="bounceScale"
     )
-    return this.graphicsLayer{scaleX=scale;scaleY=scale}.clickable(src,null,onClick=block)
+    return clickable(src,null,onClick=block).graphicsLayer{scaleX=scale;scaleY=scale;alpha=(1f-(1f-scale)*1.3f).coerceIn(.78f,1f)}
 }
-@Composable fun Txt(s:String,sz:Int=15,c:Color=Color(0xff141414),bold:Boolean=false,
+@Composable fun Txt(s:String,sz:Int=15,c:Color=midnight,bold:Boolean=false,
     mod:Modifier=Modifier,lines:Int=1,align:TextAlign=TextAlign.Start) {
     BasicText(s,mod,style=TextStyle(color=c,fontSize=sz.sp,fontWeight=if(bold)FontWeight.Bold else FontWeight.Normal,
-        textAlign=align,platformStyle=PlatformTextStyle(includeFontPadding=false)),maxLines=lines,overflow=TextOverflow.Ellipsis)
+        fontFeatureSettings="tnum",textAlign=align,platformStyle=PlatformTextStyle(includeFontPadding=false)),maxLines=lines,overflow=TextOverflow.Ellipsis)
 }

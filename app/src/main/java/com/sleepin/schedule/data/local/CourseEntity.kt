@@ -25,10 +25,9 @@ data class CourseEntity(
 ) {
     val nodeStep: Int get() = (endNode - startNode + 1).coerceAtLeast(1)
 
-    fun occursInWeek(week: Int): Boolean {
-        val parsed = WeekPatternParser.parse(weeksText)
-        return week in parsed
-    }
-
-    fun parsedWeeks(): Set<Int> = WeekPatternParser.parse(weeksText)
+    // Immutable entities are replaced on edit. Avoid re-parsing a pattern for every page and alarm.
+    @delegate:androidx.room.Ignore
+    private val weeks by lazy(LazyThreadSafetyMode.PUBLICATION) { WeekPatternParser.parse(weeksText) }
+    fun occursInWeek(week: Int): Boolean = week in weeks
+    fun parsedWeeks(): Set<Int> = weeks
 }
