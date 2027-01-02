@@ -126,22 +126,24 @@ fun ScheduleScreen(viewModel: ScheduleViewModel) {
     }
     val scroll=rememberScrollState()
     val tactile=LocalView.current
+    val courseText=rememberTextMeasurer(cacheSize=144)
     LaunchedEffect(pagerState){
         snapshotFlow{pagerState.settledPage}.drop(1).collect{
             tactile.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
         }
     }
     Box(Modifier.fillMaxSize().air().statusBarsPadding().navigationBarsPadding().padding(horizontal=4.dp)){
-        Column {
-            Row(Modifier.fillMaxWidth().height(72.dp).padding(start=13.dp,end=9.dp),verticalAlignment=Alignment.CenterVertically) {
+        FrostHeader(Modifier.fillMaxSize(),134.dp,scroll,header={
+            Column{
+            Row(Modifier.fillMaxWidth().height(74.dp).padding(start=14.dp,end=10.dp),verticalAlignment=Alignment.CenterVertically) {
                 val anchor = state.settings.semesterStartDate.with(DayOfWeek.MONDAY)
                 AnimatedContent(
                     targetState = displayedWeek,
-                    modifier = Modifier.weight(1f).bounceHit(.98f) { showWeekPicker=true },
+                    modifier = Modifier.weight(1f).bounceHit(.97f) { tactile.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);showWeekPicker=true },
                     transitionSpec = {
                         val direction = if (targetState>initialState) 1 else -1
-                        (slideInVertically(spring(.94f,650f)) { direction*it/4 } + fadeIn(tween(135)))
-                            .togetherWith(slideOutVertically(spring(.94f,650f)){ -direction*it/4 } + fadeOut(tween(105)))
+                        (slideInVertically(spring(.94f,650f)) { direction*it/4 } + fadeIn(spring(.96f,665f)))
+                            .togetherWith(slideOutVertically(spring(.94f,650f)){ -direction*it/4 } + fadeOut(spring(.96f,665f)))
                     }, label = "weekTitle"
                 ) { week ->
                     val monday = anchor.plusWeeks(week-1L)
@@ -154,29 +156,32 @@ fun ScheduleScreen(viewModel: ScheduleViewModel) {
                     }
                     Column(Modifier.fillMaxWidth()){
                         Row(verticalAlignment=Alignment.CenterVertically) {
-                            Txt("第${week}周$label",21,midnight,true)
+                            Txt("第${week}周",23,midnight,true)
+                            if(label.isNotEmpty()) Txt(label,17,slate,true,Modifier.weight(1f,false))
+                            Spacer(Modifier.width(3.dp))
                             Mark("展开",15,slate)
                         }
                         Spacer(Modifier.height(2.dp))
                         val date = if(current) state.today.format(TOP_DATE_FMT)
                             else "${monday.monthValue}/${monday.dayOfMonth} – ${sunday.monthValue}/${sunday.dayOfMonth}"
-                        Txt(date,12,slate)
+                        Txt(date,13,slate)
                     }
                 }
                 AnimatedVisibility(
                     visible = displayedWeek!=state.currentWeek && state.isLoaded,
-                    enter = fadeIn(tween(140))+scaleIn(spring(.85f,520f),initialScale=.91f),
-                    exit = fadeOut(tween(120))
+                    enter = fadeIn(spring(.96f,665f))+scaleIn(spring(.85f,520f),initialScale=.91f),
+                    exit = fadeOut(spring(.96f,665f))
                 ) {
                     Box(Modifier.padding(end=4.dp).height(40.dp).bounceHit { go(state.currentWeek) },
                         Alignment.Center) {
                         Txt(if(termWeek==null)"返回" else "本周",13,purple,true,
-                            Modifier.background(Color.White.copy(.62f),CircleShape).padding(11.dp,6.dp))
+                            Modifier.glass(18.dp,.53f,3.dp).padding(10.dp,7.dp))
                     }
                 }
-                Row(Modifier.glass(26.dp,.59f,8.dp).padding(horizontal=4.dp)){
+                Row(Modifier.glass(26.dp,.43f,10.dp).padding(horizontal=4.dp)){
                 listOf("添加课程","导入 CSV","基础设置").forEachIndexed{i,key->
-                    Box(Modifier.size(44.dp).bounceHit(0.93f){
+                    Box(Modifier.size(44.dp).bounceHit(0.955f){
+                        tactile.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
                         when(i){
                             0->add(1,1)
                             1->importCsvLauncher.launch(arrayOf("text/calendar","text/csv","text/comma-separated-values","application/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))
@@ -186,12 +191,15 @@ fun ScheduleScreen(viewModel: ScheduleViewModel) {
                 }
                 }
             }
+            val start=state.settings.semesterStartDate.with(DayOfWeek.MONDAY)
+            DateStrip(start.plusWeeks(displayedWeek-1L),state.settings,state.today,pagerState)
+            }
+        }){
             val rowPitch=with(LocalDensity.current){
                 maxOf(state.settings.itemHeightDp.dp,41.sp.toDp()+4.dp).roundToPx().toDp()
             }
-            Row(Modifier.fillMaxWidth().weight(1f)) {
-                val monday = state.settings.semesterStartDate.with(DayOfWeek.MONDAY).plusWeeks(displayedWeek-1L)
-                TimeAxis(monday.monthValue, scroll, rowPitch, state.settings, state.timeSlots)
+            Row(Modifier.fillMaxSize()) {
+                TimeAxis(scroll,rowPitch,state.settings,state.timeSlots)
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxHeight().weight(1f),
@@ -211,11 +219,10 @@ fun ScheduleScreen(viewModel: ScheduleViewModel) {
                         }
                     ) {
                         WeekSchedulePage(
-                            weekNumber = weekNumber, scroll=scroll,
+                            weekNumber = weekNumber, scroll=scroll, courseText=courseText,
                             courses = state.courses,
                             height = rowPitch,
                             settings = state.settings,
-                            today = state.today,
                             onCourseClick = { overlapping ->
                                 detailCourses = overlapping
                             },
@@ -229,8 +236,8 @@ fun ScheduleScreen(viewModel: ScheduleViewModel) {
         AnimatedVisibility(
             visible = state.isLoaded && state.courses.isEmpty(),
             modifier = Modifier.align(Alignment.Center),
-            enter = fadeIn(tween(180))+scaleIn(initialScale=.96f),
-            exit = fadeOut(tween(100))
+            enter = fadeIn(spring(.96f,665f))+scaleIn(initialScale=.96f),
+            exit = fadeOut(spring(.96f,665f))
         ) {
             Column(horizontalAlignment=Alignment.CenterHorizontally) {
                 Txt("还没有课程",17,ScheduleColors.InkPrimary,true)
@@ -239,8 +246,7 @@ fun ScheduleScreen(viewModel: ScheduleViewModel) {
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.bounceHit(.96f) {
                     if (state.courses.isEmpty()) importCsvLauncher.launch(arrayOf("*/*"))
-                }.background(Color.White.copy(.74f),CircleShape)
-                    .border(1.dp,Color.White.copy(.68f),CircleShape).padding(20.dp,11.dp),
+                }.glass(24.dp,.58f,5.dp).padding(20.dp,11.dp),
                     verticalAlignment=Alignment.CenterVertically) {
                     Mark("导入 CSV",17,purple)
                     Spacer(Modifier.width(7.dp))
@@ -280,8 +286,8 @@ fun ScheduleScreen(viewModel: ScheduleViewModel) {
 
     AnimatedVisibility(
         visible = showEditorDialog,
-        enter = slideInVertically(spring(dampingRatio = 0.94f, stiffness = 480f)) { (it * 0.105f).toInt() } + fadeIn(tween(180)),
-        exit = slideOutVertically(spring(.96f,635f)) { (it * 0.09f).toInt() } + fadeOut(tween(150))
+        enter = slideInVertically(spring(dampingRatio = 0.94f, stiffness = 480f)) { (it * 0.105f).toInt() } + fadeIn(spring(.96f,665f)),
+        exit = slideOutVertically(spring(.96f,635f)) { (it * 0.09f).toInt() } + fadeOut(spring(.96f,665f))
     ) {
         val base = editingCourse ?: return@AnimatedVisibility
         key(editorSession) {
@@ -324,8 +330,8 @@ fun ScheduleScreen(viewModel: ScheduleViewModel) {
 
     AnimatedVisibility(
         visible = showDisplaySettings,
-        enter = slideInHorizontally(spring(dampingRatio = 0.94f, stiffness = 480f)) { (it * 0.14f).toInt() } + fadeIn(tween(180)),
-        exit = slideOutHorizontally(spring(.96f,635f)) { (it * 0.14f).toInt() } + fadeOut(tween(145))
+        enter = slideInHorizontally(spring(dampingRatio = 0.94f, stiffness = 480f)) { (it * 0.14f).toInt() } + fadeIn(spring(.96f,665f)),
+        exit = slideOutHorizontally(spring(.96f,635f)) { (it * 0.14f).toInt() } + fadeOut(spring(.96f,665f))
     ) {
         DisplayAndGridSettingsDialog(
             settings = state.settings,week=state.currentWeek,rename=viewModel::updateName,
@@ -348,8 +354,8 @@ fun ScheduleScreen(viewModel: ScheduleViewModel) {
 
     AnimatedVisibility(
         visible = showTimeSlotsEditor,
-        enter = slideInHorizontally(spring(dampingRatio = 0.94f, stiffness = 480f)) { (it * 0.14f).toInt() } + fadeIn(tween(180)),
-        exit = slideOutHorizontally(spring(.96f,635f)) { (it * 0.14f).toInt() } + fadeOut(tween(145))
+        enter = slideInHorizontally(spring(dampingRatio = 0.94f, stiffness = 480f)) { (it * 0.14f).toInt() } + fadeIn(spring(.96f,665f)),
+        exit = slideOutHorizontally(spring(.96f,635f)) { (it * 0.14f).toInt() } + fadeOut(spring(.96f,665f))
     ) {
         TimeSlotsEditorDialog(
             initialSlots = state.timeSlots,
@@ -365,11 +371,10 @@ fun ScheduleScreen(viewModel: ScheduleViewModel) {
 
 @Composable
 private fun WeekSchedulePage(
-    scroll:ScrollState, weekNumber: Int,
+    scroll:ScrollState, weekNumber: Int, courseText:TextMeasurer,
     courses: List<CourseEntity>,
     height: Dp,
     settings: ScheduleSettings,
-    today: LocalDate,
     onCourseClick: (List<CourseEntity>) -> Unit,
     onEmptyCellClick: (day: Int, node: Int) -> Unit
 ) {
@@ -380,28 +385,10 @@ private fun WeekSchedulePage(
             if (settings.showSun) add(7)
         }
     }
-    val weekStart = remember(settings.semesterStartDate, weekNumber) {
-        settings.semesterStartDate.with(DayOfWeek.MONDAY).plusWeeks((weekNumber - 1).toLong())
-    }
     val cards=remember(courses,weekNumber,settings){
         buildPositionedCardsByDay(courses,weekNumber,settings.showNonCurrentWeek,settings.dailyNodes,visibleDays)
     }
-    FrostHeader(Modifier.fillMaxSize().padding(end=2.dp),57.dp,scroll,header={
-        Row(Modifier.fillMaxWidth().height(54.dp).glass(21.dp,.48f,0.dp),verticalAlignment=Alignment.CenterVertically){
-            visibleDays.forEach{day->
-                val date=weekStart.plusDays(day-1L)
-                val now=date==today
-                Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){
-                    Txt(WEEKDAY_SHORT[day-1],11,if(now)ocean else slate,now)
-                    Spacer(Modifier.height(2.dp))
-                    Box(Modifier.size(24.dp).background(if(now)ocean else Color.Transparent,CircleShape),Alignment.Center){
-                        Txt(date.dayOfMonth.toString(),13,if(now)Color.White else midnight,true)
-                    }
-                }
-            }
-        }
-    }) {
-        Row(Modifier.fillMaxSize().verticalScroll(scroll).padding(top=57.dp,bottom=18.dp)){
+    Row(Modifier.fillMaxSize().padding(end=2.dp).verticalScroll(scroll).padding(top=134.dp,bottom=22.dp)){
             visibleDays.forEach{day->
                 Box(Modifier.weight(1f).height(height*settings.dailyNodes)){
                     // One hit surface per column instead of 4–60 clickable layouts.
@@ -412,7 +399,7 @@ private fun WeekSchedulePage(
                     Box(Modifier.matchParentSize().drawBehind {
                         if(settings.showGridLines){
                             val step = size.height/count
-                            val stroke = .25.dp.toPx().coerceAtLeast(1f)
+                            val stroke = 1f
                             for (i in 0..count) {
                                 val y = i*step
                                 drawLine(ScheduleColors.GridLine,androidx.compose.ui.geometry.Offset(0f,y),
@@ -436,55 +423,71 @@ private fun WeekSchedulePage(
                         val course=card.primary
                         val m=Modifier.offset(y=height*(course.startNode-1))
                             .fillMaxWidth().height(height*(minOf(settings.dailyNodes,course.endNode)-course.startNode+1))
-                            .padding(start=1.6.dp,end=1.6.dp,top=3.4.dp)
                         val fill=ScheduleColors.resolveColor(course.colorIndex,course.colorHex)
                         key(course.id) {
-                            CourseBlock(m, card, fill, settings.showTeacher, settings.itemHeightDp) {
+                            CourseBlock(m, card, fill, settings.showTeacher, courseText) {
                                 onCourseClick(card.allOverlapping)
                             }
                         }
                     }
                 }
             }
-        }
     }
 }
 
 @Composable
 private fun CourseBlock(
     modifier: Modifier, card: PositionedCourseCard, fill: Color,
-    showTeacher: Boolean, pitch: Int, open: ()->Unit
+    showTeacher: Boolean, measure: TextMeasurer, open: ()->Unit
 ) {
     val c = card.primary
     val active = card.isCurrentWeek
     val pigment = if(active) fill else Color(0xffa3b1c5)
-    val ink = if(active)lerp(Color(0xff121e31),fill,.14f) else slate
-    val bg = lerp(Color.White,pigment,if(active).39f else .13f)
+    val ink = if(active)lerp(Color(0xff101e32),fill,.22f) else slate
+    val bg = lerp(Color.White,pigment,if(active).44f else .13f)
     val extra = listOfNotNull(c.room.trim().removePrefix("@").takeIf { it.isNotEmpty() }?.let{"@$it"},
         c.teacher.takeIf { showTeacher && it.isNotBlank() }).joinToString("\n")
-    val lines = with(LocalDensity.current) {
-        ((pitch*c.nodeStep-10).dp.toPx()/14.sp.toPx()).toInt().coerceAtLeast(1)
-    }
-    val hasRoom = active && extra.isNotEmpty() && lines>=3
-    val titleLines = if(hasRoom) (lines-2).coerceAtLeast(2) else lines
     val view=LocalView.current
-    Column(modifier.bounceHit(.956f){
+    // Reuse shaped paragraphs between weeks. Constrain to the actual column and row
+    // rather than predicting line count from the user's preferred grid size.
+    Spacer(modifier.bounceHit(.956f){
         view.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
         open()
-    }.glass(11.dp,.81f,2.dp,bg)
-        .padding(start=3.6.dp,end=2.6.dp,top=6.dp,bottom=2.dp)) {
-        val style = TextStyle(fontSize=12.sp, lineHeight=14.sp, color=ink,
-            lineBreak=LineBreak.Heading, fontWeight=FontWeight.SemiBold)
-        if(!active && lines>=4) {
-            Txt("非本周",10,ink,mod=Modifier.padding(bottom=2.dp))
-        }
-        BasicText(c.courseName, style=style, maxLines=titleLines, overflow=TextOverflow.Ellipsis)
-        if(hasRoom) {
-            Spacer(Modifier.height(3.dp))
-            BasicText(extra,style=style.copy(color=ink.copy(.89f),fontWeight=FontWeight.Medium,fontSize=10.5.sp,lineHeight=13.sp),
-                overflow=TextOverflow.Ellipsis)
-        }
+    }.semantics {
+        contentDescription=listOf(if(active)"" else "非本周",c.courseName,if(active)extra else "")
+            .filter{it.isNotEmpty()}.joinToString("，")
     }
+        // The gap is optical. The full time slot belongs to this course for hit testing.
+        .padding(start=1.7.dp,end=1.7.dp,top=3.8.dp)
+        .glass(12.dp,.78f,4.dp,bg)
+        .padding(start=3.5.dp,end=2.1.dp,top=7.dp,bottom=2.dp)
+        .drawWithCache {
+            val w=size.width.toInt().coerceAtLeast(1)
+            val h=size.height.toInt().coerceAtLeast(1)
+            val titleStyle=TextStyle(fontSize=11.5.sp,lineHeight=14.sp,color=ink,
+                lineBreak=LineBreak.Heading,fontWeight=FontWeight.SemiBold)
+            val gap=(if(c.nodeStep>1)5.dp else 2.dp).roundToPx()
+            val metaLine=12.sp.roundToPx()
+            val hasMeta=h>=14.sp.roundToPx()+gap+metaLine && (!active || extra.isNotEmpty())
+            val bias=if(hasMeta)gap+metaLine else 0
+            val title=measure.measure(c.courseName,style=titleStyle,overflow=TextOverflow.Ellipsis,
+                constraints=Constraints(maxWidth=w,maxHeight=(h-bias).coerceAtLeast(1)))
+            val room=extra.substringBefore('\n')
+            val sizeSp=when {
+                room.count{it.code>255}>=3->9.sp
+                room.length>=5->9.5.sp
+                else->10.sp
+            }
+            val meta=if(hasMeta)measure.measure(if(active)extra else "非本周",
+                style=TextStyle(fontSize=sizeSp,lineHeight=12.sp,fontFeatureSettings="tnum",
+                    letterSpacing=(-.22).sp,color=ink.copy(.91f)),
+                constraints=Constraints(maxWidth=w,maxHeight=(h-title.size.height-gap).coerceAtLeast(1)),
+                overflow=TextOverflow.Ellipsis) else null
+            onDrawBehind {
+                drawText(title)
+                if(meta!=null)drawText(meta,topLeft=androidx.compose.ui.geometry.Offset(0f,title.size.height+gap.toFloat()))
+            }
+        })
 }
 
 
@@ -536,17 +539,45 @@ internal fun buildPositionedCardsByDay(
 }
 
 
-/** One fixed time column for the pager. Shared scroll, identical row pitch on every density. */
-@Composable private fun TimeAxis(
-    month: Int, scroll: ScrollState, height: Dp, settings: ScheduleSettings, timeSlots: List<TimeSlotEntity>
-) {
-    val width = with(LocalDensity.current) { maxOf(30.dp,27.sp.toDp()) }
-    FrostHeader(Modifier.width(width).fillMaxHeight(),57.dp,scroll,header={
-        Box(Modifier.fillMaxWidth().height(54.dp), Alignment.Center) {
-            Txt("$month\n月",11,slate,true,Modifier.width(width),2,TextAlign.Center)
+@Composable private fun railWidth()=with(LocalDensity.current){maxOf(31.dp,28.sp.toDp())}
+
+@Composable private fun DateStrip(start:LocalDate,settings:ScheduleSettings,today:LocalDate,pager:PagerState){
+    val days=(1..7).filter{it<=5 || (it==6 && settings.showSat) || (it==7 && settings.showSun)}
+    Box(Modifier.fillMaxWidth().padding(end=2.dp).height(55.dp).glass(25.dp,.39f,6.dp)){
+    Row(Modifier.fillMaxSize().graphicsLayer{
+        val fraction=pager.currentPageOffsetFraction
+        alpha=(1f-1.9f*kotlin.math.abs(fraction)).coerceIn(.05f,1f)
+        translationX=-fraction*26.dp.toPx()
+        compositingStrategy=CompositingStrategy.ModulateAlpha
+    },
+        verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.width(railWidth()),horizontalAlignment=Alignment.CenterHorizontally){
+            Txt(start.monthValue.toString(),13,slate,true)
+            Txt("月",10,slate)
         }
-    }) {
-        Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(top=57.dp,bottom=18.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+        days.forEach{day->
+            val date=start.plusDays(day-1L)
+            val now=date==today
+            Box(Modifier.weight(1f),Alignment.Center){
+                Column(Modifier.width(34.dp).height(47.dp)
+                    .then(if(now)Modifier.glass(19.dp,1f,5.dp,ocean) else Modifier),
+                    verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+                    Txt(WEEKDAY_SHORT[day-1],11,if(now)Color.White else slate,now)
+                    Spacer(Modifier.height(2.dp))
+                    Txt(date.dayOfMonth.toString(),15,if(now)Color.White else midnight,true)
+                }
+            }
+        }
+    }
+}
+
+}
+
+@Composable private fun TimeAxis(
+    scroll:ScrollState, height: Dp, settings: ScheduleSettings, timeSlots: List<TimeSlotEntity>
+) {
+    Column(Modifier.width(railWidth()).fillMaxHeight().verticalScroll(scroll).padding(top=134.dp,bottom=22.dp),
+        horizontalAlignment=Alignment.CenterHorizontally) {
             repeat(settings.dailyNodes){i->
                 val slot=timeSlots.getOrNull(i)
                 Column(Modifier.height(height),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
@@ -558,4 +589,3 @@ internal fun buildPositionedCardsByDay(
             }
         }
     }
-}

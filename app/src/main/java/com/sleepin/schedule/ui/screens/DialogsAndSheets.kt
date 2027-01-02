@@ -53,12 +53,12 @@ private val group=RoundedCornerShape(18.dp)
     val scroll=rememberScrollState()
     FrostHeader(Modifier.fillMaxSize().air().pointerInput(Unit){detectTapGestures{}}
         .statusBarsPadding().imePadding(),66.dp,scroll,header={
-        Box(Modifier.fillMaxWidth().height(55.dp).padding(horizontal=14.dp)){
-            Box(Modifier.align(Alignment.CenterStart).size(40.dp).bounceHit(.95f,close).glass(20.dp),Alignment.Center){
+        Box(Modifier.fillMaxWidth().height(60.dp).padding(horizontal=16.dp)){
+            Box(Modifier.align(Alignment.CenterStart).size(43.dp).bounceHit(.955f,close).glass(22.dp,.48f,6.dp),Alignment.Center){
                 Mark(if(title=="添加课程"||title=="编辑课程")"关闭" else "返回",19,midnight)
             }
             Txt(title,19,midnight,true,Modifier.align(Alignment.Center))
-            Box(Modifier.align(Alignment.CenterEnd).bounceHit(.95f,save).size(62.dp,38.dp)
+            Box(Modifier.align(Alignment.CenterEnd).bounceHit(.95f,save).size(65.dp,42.dp)
                 .glass(22.dp,1f,4.dp,ocean),Alignment.Center){Txt("保存",15,Color.White,true)}
         }
     }){
@@ -70,14 +70,14 @@ private val group=RoundedCornerShape(18.dp)
 }
 
 @Composable private fun Panel(bg:Color=Color.White, content:@Composable ColumnScope.()->Unit){
-    Column(Modifier.fillMaxWidth().glass(21.dp,.68f,4.dp,bg).padding(horizontal=15.dp),content=content)
+    Column(Modifier.fillMaxWidth().glass(24.dp,.56f,6.dp,bg).padding(horizontal=15.dp),content=content)
 }
-@Composable private fun Line(){HorizontalDivider(Modifier.padding(start=23.dp),thickness=.5.dp,color=slate.copy(.16f))}
+@Composable private fun Line(){HorizontalDivider(Modifier.padding(start=29.dp),thickness=.5.dp,color=slate.copy(.19f))}
 @Composable private fun Field(value:String,placeholder:String,mod:Modifier,sz:Int=15,left:Boolean=false,
     keyboard:KeyboardType=KeyboardType.Text,change:(String)->Unit){
     val align=if(left)TextAlign.Start else TextAlign.End
     BasicTextField(value,change,mod,keyboardOptions=KeyboardOptions(keyboardType=keyboard),
-        singleLine=true,textStyle=TextStyle(color=if(left)Color(0xff141414) else gray,fontSize=sz.sp,
+        singleLine=true,textStyle=TextStyle(color=if(left)midnight else gray,fontSize=sz.sp,
         fontWeight=if(left)FontWeight.Bold else FontWeight.Normal,textAlign=align),
         decorationBox={inner-> Box(Modifier.fillMaxSize(),if(left)Alignment.CenterStart else Alignment.CenterEnd){
             if(value.isEmpty())Txt(placeholder,sz,faint)
@@ -88,8 +88,8 @@ private val group=RoundedCornerShape(18.dp)
     Line()
     Row(Modifier.fillMaxWidth().height(52.dp).then(if(click!=null)Modifier.hit(click) else Modifier),
         verticalAlignment=Alignment.CenterVertically){
-        Mark(if(label=="自定义时间")"编辑" else label)
-        Spacer(Modifier.width(6.dp));Txt(label)
+        Mark(label,19,ocean)
+        Spacer(Modifier.width(10.dp));Txt(label)
         Spacer(Modifier.width(12.dp))
         end()
     }
@@ -107,13 +107,13 @@ private val group=RoundedCornerShape(18.dp)
             }
             courses.forEach { c->
                 Spacer(Modifier.height(5.dp))
-                Panel {
-                    Row(Modifier.height(57.dp),verticalAlignment=Alignment.CenterVertically){
-                        Box(Modifier.padding(start=4.dp).size(4.dp,16.dp).background(ScheduleColors.resolveColor(c.colorIndex,c.colorHex),CircleShape))
-                        Spacer(Modifier.width(12.dp));Txt(c.courseName,18,bold=true,lines=2)
+                Column(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
+                    Row(Modifier.heightIn(min=60.dp),verticalAlignment=Alignment.CenterVertically){
+                        Box(Modifier.size(13.dp).background(ScheduleColors.resolveColor(c.colorIndex,c.colorHex),CircleShape).border(1.dp,Color.White.copy(.6f),CircleShape))
+                        Spacer(Modifier.width(12.dp));Txt(c.courseName,22,bold=true,lines=3)
                     }
-                    Line()
-                    Spacer(Modifier.height(4.dp))
+                    HorizontalDivider(thickness=.5.dp,color=slate.copy(.16f))
+                    Spacer(Modifier.height(8.dp))
                     val start=c.customStart?:timeSlots.getOrNull(c.startNode-1)?.startTime.orEmpty()
                     val end=c.customEnd?:timeSlots.getOrNull(c.endNode-1)?.endTime.orEmpty()
                     val info=listOf("周数" to "第${c.weeksText.replace("-"," - ")}周",
@@ -121,16 +121,16 @@ private val group=RoundedCornerShape(18.dp)
                         "老师" to c.teacher,"学分" to if(c.credit>0)c.credit.toString() else "")
                     info.filter{it.second.isNotBlank()}.forEach{(k,v)->
                         Row(Modifier.heightIn(min=40.dp),verticalAlignment=Alignment.CenterVertically){
-                            Mark(k,17,faint);Spacer(Modifier.width(12.dp));Txt(v,15,lines=5)
+                            Mark(k,18,slate);Spacer(Modifier.width(12.dp));Txt(v,16,lines=5)
                         }
                     }
                     NoteRow(c,displayedWeek,onUpdate)
                     Spacer(Modifier.height(21.dp))
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         listOf("编辑","复制","删除").forEachIndexed{i,k->
-                            Box((if(i==0)Modifier.weight(1f) else Modifier.width(40.dp)).height(40.dp)
-                                .bounceHit{when(i){0->onEdit(c);1->onEdit(c.copy(id=0,weekNotes=null));else->remove=c}}.background(if(i==2)Color(0xffffeef0) else if(i==0)ocean else paper,CircleShape),Alignment.Center){
-                                if(i==0)Txt(k,15,Color.White,bold=true) else Mark(k,18,if(i==2)Color(0xffce3151) else Color.Black)
+                            Box((if(i==0)Modifier.weight(1f) else Modifier.width(46.dp)).height(46.dp)
+                                .bounceHit{when(i){0->onEdit(c);1->onEdit(c.copy(id=0,weekNotes=null));else->remove=c}}.glass(24.dp,if(i==0).88f else .62f,4.dp,if(i==2)Color(0xffffe2e8) else if(i==0)Color(0xffc2e1ff) else Color.White),Alignment.Center){
+                                if(i==0)Row(verticalAlignment=Alignment.CenterVertically){Mark(k,18,ocean);Spacer(Modifier.width(6.dp));Txt("编辑课程",16,ocean,true)} else Mark(k,19,if(i==2)pink else midnight)
                             }
                         }
                     }
@@ -141,7 +141,7 @@ private val group=RoundedCornerShape(18.dp)
         }
     }
     remove?.let{course->
-        FrostAlert(onDismissRequest={remove=null},title={Txt("删除课程",20)},text={Txt(course.courseName,16,lines=3)},
+        FrostAlert(onDismissRequest={remove=null},title={Txt("删除课程",20,midnight,true)},text={Txt(course.courseName,16,lines=3)},
             confirmButton={FrostAction({remove=null;onDelete(course)}){Txt("删除",15,pink,true)}},
             dismissButton={FrostAction({remove=null}){Txt("取消",15,purple)}})
     }
@@ -164,7 +164,7 @@ private val group=RoundedCornerShape(18.dp)
         items(items.size*1001){i->
             Box(Modifier.fillMaxWidth().height(45.dp).hit{scope.launch{state.animateScrollToItem(i)}},Alignment.Center){
                 val delta=kotlin.math.abs(center-i)
-                Txt(items[i%items.size],if(delta==0)18 else 14,midnight.copy(when(delta){0->1f;1->.52f;else->.22f}),delta==0)
+                Txt(items[i%items.size],if(delta==0)18 else 14,midnight.copy(when(delta){0->1f;1->.61f;else->.36f}),delta==0)
             }
         }
     }
@@ -201,9 +201,9 @@ private val group=RoundedCornerShape(18.dp)
         }
         periods.forEachIndexed { index,item->
             Row(Modifier.height(45.dp).padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
-                Txt("时段 ${index+1}",14,slate,mod=Modifier.weight(1f))
+                Txt("时段 ${index+1}",14,slate,true,mod=Modifier.weight(1f))
                 Txt("复制",14,ocean,true,Modifier.hit{periods.add(item.copy(id=0,weekNotes=null))}.padding(8.dp))
-                Txt("删除",14,gray,true,Modifier.hit{
+                if(periods.size>1)Txt("删除",14,pink,true,Modifier.hit{
                     if(periods.size>1)periods.removeAt(index)
                     else warn("请至少保留一个时段")
                 }.padding(top=8.dp,bottom=8.dp,start=8.dp))
@@ -230,7 +230,7 @@ fun CsvImportConfirmDialog(
     var appending by remember { mutableStateOf(false) }
     if (appending) {
         FrostAlert(onDismissRequest={appending=false},containerColor=sheet,title={Txt("同时修改开学日？",19,bold=true)},
-            text={Txt("追加后，已有 $existingCount 条课程也会按 ${result.suggestedStartDate} 重新计算日期。如需保留原日期，请返回选择“按当前开学日期”。",15,lines=6)},
+            text={Txt("追加后，已有 $existingCount 条课程也会按 ${result.suggestedStartDate} 重新计算日期。如需保留原日期，请返回选择“按当前开学日”。",15,lines=6)},
             confirmButton={FrostAction(onConfirmAppend){Txt("对齐并追加",14,purple,true)}},
             dismissButton={FrostAction({appending=false}){Txt("返回",14,gray)}})
         return
@@ -244,134 +244,75 @@ fun CsvImportConfirmDialog(
         return
     }
     val fmtLabel = if (result.isIcs) "ICS" else "CSV"
-    FrostAlert(
-        onDismissRequest = onDismiss,
-        containerColor = sheet,
-        title = { Txt("确认导入 $fmtLabel 课表",19,midnight,true) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 380.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "已解析 ${result.courses.size} 门课程\n${result.summaryDetail}",
-                    fontSize = 13.5.sp,
-                    color = midnight
-                )
-                result.suggestedStartDate?.let { suggested ->
-                    Surface(
-                        shape = RoundedCornerShape(15.dp),
-                        color = ocean.copy(.06f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "首周从 $suggested 开始，与当前开学日不同",
-                                fontSize = 12.sp,
-                                color = midnight
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                listOf(
-                                    true to "对齐首周",
-                                    false to "按当前开学日期"
-                                ).forEach { (alignOpt, text) ->
-                                    val selected = result.alignStartDate == alignOpt
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(if (selected) purple else Color.White)
-                                            .hit { onToggleAlignStartDate(alignOpt) }
-                                            .padding(vertical = 10.dp, horizontal = 4.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = text,
-                                            fontSize = 13.sp,
-                                            color = if (selected) Color.White else ScheduleColors.InkPrimary,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
+    val canImport=result.courses.isNotEmpty()
+    FloatPanel(onDismiss){
+        Column(Modifier.weight(1f,false).verticalScroll(rememberScrollState()).padding(19.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Box(Modifier.size(38.dp).glass(19.dp,.9f,3.dp,Color(0xffd6eaff)),Alignment.Center){Mark("导入 CSV",20,ocean)}
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f)){
+                    Txt("导入 $fmtLabel 课表",19,midnight,true)
+                    Txt("已解析 ${result.courses.size} 门 · 当前 $existingCount 门",13,slate,lines=2)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Txt(result.summaryDetail,12,slate,lines=4)
+            result.suggestedStartDate?.let{ date ->
+                Spacer(Modifier.height(13.dp))
+                Txt("首周从 $date 开始，与当前开学日不同",13,midnight,lines=3)
+                Spacer(Modifier.height(9.dp))
+                val index by animateFloatAsState(if(result.alignStartDate)0f else 1f,spring(.85f,560f),label="alignment")
+                Box(Modifier.fillMaxWidth().background(slate.copy(.11f),CircleShape).padding(3.dp)){
+                    Box(Modifier.fillMaxWidth(.5f).height(39.dp).graphicsLayer{translationX=size.width*index}.glass(21.dp,.94f,4.dp))
+                    Row{
+                        listOf("对齐首周","按当前开学日").forEachIndexed{n,label->
+                            val sel=result.alignStartDate==(n==0)
+                            Box(Modifier.weight(1f).height(39.dp).hit{onToggleAlignStartDate(n==0)},Alignment.Center){
+                                Txt(label,13,if(sel)ocean else slate,sel)
                             }
                         }
                     }
                 }
-                if (existingCount > 0 && result.courses.isNotEmpty()) {
-                    Text(
-                        text = "当前已有 $existingCount 门课程",
-                        fontSize = 12.sp,
-                        color = slate
-                    )
-                }
-                if (result.courses.isNotEmpty()) {
-                    Surface(
-                        shape = RoundedCornerShape(15.dp),
-                        color = Color.White.copy(.60f),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            result.courses.take(5).forEach { c ->
-                                Text(
-                                    text = "• ${c.courseName}（${WEEKDAY_FULL[c.dayOfWeek - 1]} ${c.startNode}-${c.endNode}节，${WeekPatternParser.formatDisplay(c.weeksText)}）",
-                                    fontSize = 11.5.sp,
-                                    lineHeight = 15.sp,
-                                    color = midnight,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (result.courses.size > 5) {
-                                Text(
-                                    text = "… 另有 ${result.courses.size - 5} 条课程",
-                                    fontSize = 11.5.sp,
-                                    color = slate
-                                )
+            }
+            if(canImport){
+                Spacer(Modifier.height(14.dp))
+                Column(Modifier.fillMaxWidth().glass(19.dp,.56f,2.dp).padding(14.dp,5.dp)){
+                    result.courses.take(5).forEachIndexed{n,c->
+                        if(n>0)HorizontalDivider(Modifier.padding(start=15.dp),.5.dp,slate.copy(.15f))
+                        Row(Modifier.heightIn(min=45.dp),verticalAlignment=Alignment.CenterVertically){
+                            Box(Modifier.size(7.dp).background(ScheduleColors.resolveColor(c.colorIndex,c.colorHex),CircleShape))
+                            Spacer(Modifier.width(8.dp))
+                            Txt(c.courseName,14,midnight,true,Modifier.weight(1f),2)
+                            Column(Modifier.widthIn(max=128.dp),horizontalAlignment=Alignment.End){
+                                Txt("${WEEKDAY_FULL[c.dayOfWeek-1]}  ${c.startNode}–${c.endNode} 节",13,midnight)
+                                Txt(WeekPatternParser.formatDisplay(c.weeksText),11,slate,lines=2)
                             }
                         }
                     }
-                }
-                if (result.warnings.isNotEmpty()) {
-                    Text(
-                        text = "提示（${result.warnings.size} 条）：\n" +
-                            result.warnings.take(4).joinToString("\n"),
-                        fontSize = 11.5.sp,
-                        color = Color(0xFFC26A00)
-                    )
+                    if(result.courses.size>5)Txt("另有 ${result.courses.size-5} 门课程",12,slate,mod=Modifier.padding(start=15.dp,bottom=7.dp))
                 }
             }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FrostAction(onClick = onDismiss) { Txt("取消",15,slate) }
-                if (existingCount > 0 && result.courses.isNotEmpty()) {
-                    FrostAction(onClick = {if(result.alignStartDate) appending=true else onConfirmAppend()}) { Txt("追加导入",15,ocean,true) }
+            if(result.warnings.isNotEmpty())Txt("提示（${result.warnings.size} 条）\n"+result.warnings.take(4).joinToString("\n"),13,
+                Color(0xff934815),mod=Modifier.padding(top=12.dp),lines=16)
+        }
+        HorizontalDivider(thickness=.5.dp,color=slate.copy(.17f))
+        Row(Modifier.fillMaxWidth().padding(6.dp),verticalAlignment=Alignment.CenterVertically){
+            @Composable fun RowScope.action(label:String,color:Color,go:()->Unit){
+                Box(Modifier.weight(1f).heightIn(min=46.dp).finishPanel(go),Alignment.Center){
+                    Txt(label,15,color,color==ocean,lines=2,align=TextAlign.Center)
                 }
             }
-        },
-        confirmButton = {
-            FrostAction(
-                onClick = {if(existingCount>0)replacing=true else onConfirmReplace()},
-                enabled = result.courses.isNotEmpty(),
-
-            ) {
-                Txt(if (existingCount > 0) "覆盖导入" else "确认导入",15,if(existingCount>0)pink else ocean,true)
+            action("取消",slate,onDismiss)
+            if(canImport){
+                VerticalDivider(Modifier.height(23.dp),.5.dp,slate.copy(.22f))
+                if(existingCount>0){
+                    action("追加导入",ocean){if(result.alignStartDate)appending=true else onConfirmAppend()}
+                    VerticalDivider(Modifier.height(23.dp),.5.dp,slate.copy(.22f))
+                    action("覆盖导入",pink){replacing=true}
+                }else action("确认导入",ocean,onConfirmReplace)
             }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -451,16 +392,19 @@ fun SemesterStartDateDialog(
             }
         }
         Spacer(Modifier.height(15.dp))
-        Txt("课表数据",13,slate,true,mod=Modifier.padding(16.dp))
+        Txt("学期与课表",13,slate,true,mod=Modifier.padding(16.dp,11.dp))
         Panel(Color.White){
-            val sections=listOf("上课时间" to "点击此处更改","开学时间" to settings.semesterStartDate.format(DateTimeFormatter.ofPattern("yyyy-M-d")),
+            val sections=listOf("上课时间" to "作息表","开学日期" to settings.semesterStartDate.format(DateTimeFormatter.ofPattern("yyyy/MM/dd")),
                 "每周起始日" to "星期一","当前周" to "第 $week 周",
                 "一天课程节数" to "${v.dailyNodes} 节","学期周数" to "${v.totalWeeks} 周","课程格子高度" to "${v.itemHeightDp-2} dp")
             sections.forEachIndexed{i,(k,value)->
                 if(i>0)Line()
-                Row(Modifier.height(55.dp).fillMaxWidth().hit{when(i){0->onTime();1->onDate();2->Unit;else->edit=k}},
+                Row(Modifier.height(55.dp).fillMaxWidth().then(if(i==2)Modifier else Modifier.hit{when(i){0->onTime();1->onDate();else->edit=k}}),
                     verticalAlignment=Alignment.CenterVertically){
+                    Mark(listOf("节数","周数","周起","日历","课节","多周","行高")[i],18,ocean)
+                    Spacer(Modifier.width(11.dp))
                     Txt(k,16,midnight,mod=Modifier.weight(1f));Txt(value,14,slate)
+                    if(i!=2){Spacer(Modifier.width(5.dp));Mark("下级",14,slate.copy(.6f))}
                 }
             }
         }
@@ -511,7 +455,7 @@ fun SemesterStartDateDialog(
                 Txt("提前提醒时间",16,midnight,mod=Modifier.weight(1f))
                 Txt("提前 $remMins 分钟",14,slate)
             }
-            AnimatedVisibility(visible=remOn,enter=expandVertically(spring(.95f,520f))+fadeIn(),exit=shrinkVertically()+fadeOut()){
+            AnimatedVisibility(visible=remOn,enter=expandVertically(spring(.95f,520f))+fadeIn(spring(.96f,645f)),exit=shrinkVertically(spring(.95f,570f))+fadeOut(spring(.96f,645f))){
                 Column {
                 Line()
                 val toggle:()->Unit={
@@ -541,7 +485,7 @@ fun SemesterStartDateDialog(
                         Txt("精确闹钟权限",16,midnight,mod=Modifier.weight(1f))
                         Txt("去开启",14,purple)
                         Spacer(Modifier.width(6.dp))
-                        Mark("下级",15,Color.Gray)
+                        Mark("下级",15,slate.copy(.61f))
                     }
                 }
                 Line()
@@ -556,7 +500,7 @@ fun SemesterStartDateDialog(
                     Txt("发送测试提醒",16,midnight,mod=Modifier.weight(1f))
                     Txt("立即预览",14,slate)
                     Spacer(Modifier.width(6.dp))
-                    Mark("下级",15,Color.Gray)
+                    Mark("下级",15,slate.copy(.61f))
                 }
                 }
             }
@@ -584,7 +528,7 @@ fun SemesterStartDateDialog(
                     Txt(label,16,midnight,mod=Modifier.weight(1f))
                     Txt(sizeText,14,slate)
                     Spacer(Modifier.width(6.dp))
-                    Mark("下级",15,Color.Gray)
+                    Mark("下级",15,slate.copy(.61f))
                 }
             }
         }
@@ -595,10 +539,10 @@ fun SemesterStartDateDialog(
         val current=edit=="当前周"
         val bounds=if(current)1..settings.totalWeeks else if(nodes)4..60 else if(weeks)1..52 else 42..86
         var x by remember(edit){mutableStateOf((if(current)week else if(nodes)v.dailyNodes else if(weeks)v.totalWeeks else v.itemHeightDp-2).toString())}
-        FrostAlert(onDismissRequest={edit=""},modifier=Modifier.width(296.dp),containerColor=Color(0xffeae9f1),title={Txt(edit,20)},text={
+        FrostAlert(onDismissRequest={edit=""},modifier=Modifier.width(296.dp),containerColor=Color(0xffeae9f1),title={Txt(edit,19,midnight,true)},text={
             FrostField(x,{if(it.length<=2 && it.all(Char::isDigit))x=it},singleLine=true,
                 shape=group,prefix=if(current){{Txt("第")}}else null,suffix=if(current){{Txt("周")}}else null,
-                supportingText={Txt("范围 ${bounds.first} ~ ${bounds.last}",12)},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+                supportingText={Txt("范围 ${bounds.first} – ${bounds.last}",13,slate,mod=Modifier.fillMaxWidth().padding(top=9.dp),align=TextAlign.Center)},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
         },confirmButton={FrostAction({
             v=when{current->{setWeek(x.toInt());v};nodes->v.copy(dailyNodes=x.toInt());weeks->v.copy(totalWeeks=x.toInt());else->v.copy(itemHeightDp=x.toInt()+2)}
             edit=""
@@ -612,11 +556,11 @@ fun SemesterStartDateDialog(
                 Column{
                     options.forEach{m->
                         val selected=m==settings.reminderMinutesBefore
-                        Row(Modifier.fillMaxWidth().height(46.dp).hit{
+                        Row(Modifier.fillMaxWidth().height(46.dp).finishPanel{
                             onReminder(settings.reminderEnabled,m,settings.reminderAutoDnd)
                             showReminderMins=false
                         },verticalAlignment=Alignment.CenterVertically){
-                            Txt("提前 $m 分钟",15,if(selected)purple else Color.Black,bold=selected,mod=Modifier.weight(1f))
+                            Txt("提前 $m 分钟",15,if(selected)purple else midnight,bold=selected,mod=Modifier.weight(1f))
                             if(selected)Mark("选择",16,purple)
                         }
                     }
@@ -631,7 +575,7 @@ fun SemesterStartDateDialog(
     var edit by remember{mutableIntStateOf(-1)}
     val notify=LocalNotice.current
     var fixed by remember{mutableStateOf(false)}
-    Page("编辑时间表",onDismiss,{
+    Page("作息时间",onDismiss,{
         if(times.any{it.startTime>=it.endTime})notify("结束时间应晚于开始时间")
         else onSave(times.toList())
     }){
@@ -645,15 +589,20 @@ fun SemesterStartDateDialog(
             }
             Txt(if(fixed)"调整上课时间时同步调整下课时间" else "上课、下课时间可以分别调整",12,gray,mod=Modifier.padding(bottom=14.dp))
         }
-        Txt("每日作息 · 24 小时制",13,Color.Gray,mod=Modifier.padding(16.dp,14.dp))
+        Row(Modifier.fillMaxWidth().padding(16.dp,14.dp)){
+            Txt("每日作息",13,slate,true,Modifier.weight(1f))
+            Txt("上课",13,slate,true,Modifier.width(64.dp),align=TextAlign.Center)
+            Spacer(Modifier.width(22.dp))
+            Txt("下课",13,slate,true,Modifier.width(64.dp),align=TextAlign.Center)
+        }
         Panel{
             times.forEachIndexed{i,t->
                 if(i>0)Line()
                 Row(Modifier.height(52.dp),verticalAlignment=Alignment.CenterVertically){
-                    Txt("第 ${t.node} 节课",mod=Modifier.weight(1f))
+                    Txt("第 ${t.node} 节",15,slate,mod=Modifier.weight(1f))
                     listOf(t.startTime,t.endTime).forEachIndexed{j,str->
-                        if(j==1)Txt(" - ",16,bold=true)
-                        Box(Modifier.width(62.dp).height(43.dp).hit{edit=i*2+j}.padding(vertical=5.dp).background(paper,RoundedCornerShape(10.dp)),Alignment.Center){Txt(str)}
+                        if(j==1)Box(Modifier.width(22.dp),Alignment.Center){Mark("向右",15,slate.copy(.69f))}
+                        Box(Modifier.width(64.dp).height(45.dp).hit{edit=i*2+j}.padding(vertical=5.dp).background(ocean.copy(.053f),CircleShape),Alignment.Center){Txt(str,16,midnight)}
                     }
                 }
             }
@@ -688,14 +637,14 @@ fun SemesterStartDateDialog(
             val hint=if(local && c.note.isNotBlank())c.note else "添加备注"
             Txt(note.ifBlank{hint},15,if(note.isBlank() && hint!=c.note)faint else gray,lines=2)
         }
-        Box(Modifier.background(Color(0xffeeeff3),RoundedCornerShape(10.dp)).padding(2.dp)){
-            Box(Modifier.size(52.dp,32.dp).graphicsLayer{translationX=52.dp.toPx()*thumb}
-                .shadow(1.dp,RoundedCornerShape(8.dp)).background(Color.White,RoundedCornerShape(8.dp)))
+        Box(Modifier.background(slate.copy(.10f),CircleShape).padding(3.dp)){
+            Box(Modifier.size(60.dp,34.dp).graphicsLayer{translationX=60.dp.toPx()*thumb}
+                .glass(18.dp,.95f,3.dp))
             Row {
                 listOf("仅本周","所有周").forEachIndexed{i,label->
                     val on=local==(i==0)
-                    Box(Modifier.size(52.dp,32.dp).bounceHit(.96f){local=i==0},Alignment.Center){
-                        Txt(label,12,if(on)Color.Black else gray,on)
+                    Box(Modifier.size(60.dp,34.dp).bounceHit(.96f){local=i==0},Alignment.Center){
+                        Txt(label,13,if(on)midnight else gray,on)
                     }
                 }
             }
@@ -831,12 +780,12 @@ fun SemesterStartDateDialog(
                 Cell(k,{popup=k}){
                     val text=if(k=="周数")"第${c.weeksText.replace("-"," - ")}周" else "${WEEKDAY_FULL[c.dayOfWeek-1]}    第${c.startNode} - ${c.endNode}节"
                     Txt(text,15,gray,mod=Modifier.weight(1f),align=TextAlign.End)
-                    Spacer(Modifier.width(5.dp));Mark("下级",15,Color.Gray)
+                    Spacer(Modifier.width(5.dp));Mark("下级",15,slate.copy(.61f))
                 }
             }
             Cell("自定义时间",{popup="时间"}){
                 Txt(if(c.customStart==null)"关闭" else "${c.customStart} - ${c.customEnd}",15,gray,mod=Modifier.weight(1f),align=TextAlign.End)
-                Spacer(Modifier.width(5.dp));Mark("下级",15,Color.Gray)
+                Spacer(Modifier.width(5.dp));Mark("下级",15,slate.copy(.61f))
             }
             Cell("教室"){Field(c.room,"选填",Modifier.weight(1f).height(52.dp)){change(c.copy(room=it))}}
             Cell("老师"){Field(c.teacher,"选填",Modifier.weight(1f).height(52.dp)){change(c.copy(teacher=it))}}
@@ -867,14 +816,14 @@ fun SemesterStartDateDialog(
         FrostAlert(onDismissRequest={popup=""},title={Txt("选择周数",19,midnight,true)},text={
             Column(Modifier.heightIn(max=370.dp).verticalScroll(rememberScrollState())){
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceAround){
-                    listOf("全选","单周","双周").forEachIndexed{i,t-> FrostAction({picked.clear();picked.addAll((1..totalWeeks).filter{i==0||it%2==i%2})}){Txt(t,14,purple)} }
+                    listOf("全选","单周","双周").forEachIndexed{i,t-> FrostAction({picked.clear();picked.addAll((1..totalWeeks).filter{i==0||it%2==i%2})},stay=true){Txt(t,14,purple)} }
                 }
                 (1..maxOf(totalWeeks,c.parsedWeeks().maxOrNull()?:1)).chunked(5).forEach{row->
                     Row(Modifier.fillMaxWidth()){repeat(5){col->val i=row.getOrNull(col)
                         Box(Modifier.weight(1f).height(46.dp),Alignment.Center){
-                        if(i!=null)Box(Modifier.size(39.dp).background(if(i in picked)purple else Color.White,CircleShape).hit{
+                        if(i!=null)Box(Modifier.size(41.dp).hit{
                         if(i in picked)picked.remove(i) else picked.add(i)
-                    },Alignment.Center){Txt("$i",16,if(i in picked)Color.White else gray)}}}}
+                    }.then(if(i in picked)Modifier.glass(20.dp,.84f,1.dp,Color(0xffbfddff)) else Modifier),Alignment.Center){Txt("$i",16,if(i in picked)Color(0xff084ea4) else gray,i in picked)}}}}
                 }
             }
         },confirmButton={FrostAction({change(c.copy(weeksText=WeekPatternParser.format(picked.toSet())));popup=""},enabled=picked.isNotEmpty()){Txt("确定",14,purple)}})
@@ -884,14 +833,14 @@ fun SemesterStartDateDialog(
 
 @Composable
 private fun ScheduleSwitch(on: Boolean, toggle:()->Unit) {
-    val span=with(LocalDensity.current){18.dp.toPx()}
+    val span=with(LocalDensity.current){20.dp.toPx()}
     var drag by remember{mutableStateOf<Float?>(null)}
     val view=LocalView.current
     var previous by remember{mutableStateOf(on)}
     LaunchedEffect(on){if(previous!=on)view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);previous=on}
-    val color by animateColorAsState(if(on) Color(0xff30bb75) else Color(0xffd9dfe9), spring(.95f,630f), label="track")
-    val offset by animateFloatAsState(if(on) 1f else 0f,spring(.82f,600f),label="thumb")
-    Box(Modifier.size(44.dp,26.dp)
+    val color by animateColorAsState(if(on) Color(0xff29bf6c) else Color(0xffd9dfe9), spring(.95f,630f), label="track")
+    val offset by animateFloatAsState(drag?:(if(on) 1f else 0f),if(drag!=null)snap() else spring(.86f,605f),label="thumb")
+    Box(Modifier.size(50.dp,30.dp)
         .draggable(rememberDraggableState { dx -> drag=((drag?:offset)+dx/span).coerceIn(0f,1f) },Orientation.Horizontal,
             onDragStopped={velocity->
                 val target=(drag?:offset)+velocity*.04f/span>.5f
@@ -899,7 +848,7 @@ private fun ScheduleSwitch(on: Boolean, toggle:()->Unit) {
                 if(target!=on)toggle()
             }).background(color,CircleShape).padding(3.dp)
         .semantics { stateDescription=if(on)"已开启" else "已关闭" }){
-        Box(Modifier.size(20.dp).graphicsLayer { translationX=span*(drag?:offset) }
+        Box(Modifier.size(24.dp).graphicsLayer { translationX=span*offset;scaleX=if(drag!=null)1.08f else 1f }
             .shadow(1.dp,CircleShape).background(Color.White,CircleShape))
     }
 }

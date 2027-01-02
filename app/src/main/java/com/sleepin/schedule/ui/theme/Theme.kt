@@ -82,11 +82,14 @@ private val PureTypography = Typography(
     labelSmall = TextStyle(fontSize = 10.sp, color = ScheduleColors.InkMuted)
 )
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SleepInTheme(content: @Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalRippleConfiguration provides null) {
     MaterialTheme(
         colorScheme = PureLightColorScheme,
         typography = PureTypography,
         content = content
     )
+    }
 }
